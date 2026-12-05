@@ -1,0 +1,44 @@
+command,answer,aliases,help,keyboard,need_reply,scenarios
+/start,,,HTML থেকে Android APK তৈরি শুরু করুন,,false,"var CHANNEL_LINK = ""https://t.me/fishing8886"";
+User.setProperty(""apk_flow"",""join"",""string"");
+Api.sendMessage({chat_id:user.telegramid,text:""👋 স্বাগতম OMOR APK BUILD BOT-এ!\n\nHTML ফাইল থেকে Android APK তৈরি করতে প্রথমে আমাদের চ্যানেলে Join করে Verify করো।"",reply_markup:{inline_keyboard:[[{text:""📢 Join Channel"",url:CHANNEL_LINK}],[{text:""✅ Verify"",callback_data:""/verify""}]]}});"
+/verify,,,চ্যানেল মেম্বারশিপ যাচাই করুন,,false,"Api.getChatMember({chat_id:""@fishing8886"",user_id:user.telegramid,on_result:""/verify_result""});"
+/verify_result,,,চ্যানেল যাচাইয়ের ফলাফল,,false,"var status = options.result && options.result.status;
+if (options.ok && (status==""member"" || status==""administrator"" || status==""creator"")) {
+ User.setProperty(""apk_joined"",""yes"",""string"");
+ Bot.sendMessage(""✅ Channel verified!\n\nএখন তোমার APK-এর নাম লিখো।"");
+ Bot.runCommand(""/setname"");
+} else {
+ Bot.sendMessage(""❌ আগে @fishing8886 চ্যানেলে Join করে আবার /verify চাপো।"");
+}"
+/setname,তোমার অ্যাপের নাম লিখো,,APK-এর নাম নির্ধারণ করুন,,true,"var appName=(message||"""").trim();
+if (!appName || appName.length>40) { Bot.sendMessage(""অ্যাপের নাম ১–৪০ অক্ষরের মধ্যে দাও।""); return; }
+User.setProperty(""apk_app_name"",appName,""string"");
+Bot.sendMessage(""✅ App name: ""+appName+""\nএখন Version লিখো (যেমন 1.0.0)।"");
+Bot.runCommand(""/setversion"");"
+/setversion,Version লিখো (যেমন 1.0.0),,APK Version নির্ধারণ করুন,,true,"var version=(message||"""").trim();
+if (!/^[0-9]+\.[0-9]+(\.[0-9]+)?$/.test(version)) { Bot.sendMessage(""সঠিক Version দাও। উদাহরণ: 1.0 বা 1.0.0""); return; }
+User.setProperty(""apk_version"",version,""string"");
+Bot.sendMessage(""✅ Version: ""+version+""\n\nএখন HTML ফাইলটি Document হিসেবে পাঠাও। শুধু .html বা .htm, সর্বোচ্চ ৫ MB।"");
+Bot.runCommand(""/upload"");"
+/upload,HTML ফাইল Document হিসেবে পাঠাও,,HTML ফাইল গ্রহণ করে Railway-তে Build request পাঠান,,true,"var joined=User.getProperty(""apk_joined"");
+var appName=User.getProperty(""apk_app_name"");
+var version=User.getProperty(""apk_version"");
+if(joined!=""yes"" || !appName || !version){Bot.sendMessage(""আগে /start দিয়ে Channel Verify, App name ও Version সম্পন্ন করো।"");return;}
+if(!request.document || !request.document.file_id || !request.document.file_name){Bot.sendMessage(""Document হিসেবে .html বা .htm ফাইল পাঠাও।"");return;}
+var fileName=request.document.file_name.toLowerCase();
+if(!(fileName.endsWith("".html"") || fileName.endsWith("".htm""))){Bot.sendMessage(""শুধু .html অথবা .htm ফাইল গ্রহণ করা হবে।"");return;}
+if(request.document.file_size && request.document.file_size>5242880){Bot.sendMessage(""ফাইলের সাইজ ৫ MB-এর বেশি।"");return;}
+var RAILWAY_API_URL=""https://YOUR-RAILWAY-DOMAIN/api/build"";
+var API_SECRET=""CHANGE_THIS_TO_A_LONG_RANDOM_SECRET"";
+if(RAILWAY_API_URL.indexOf(""YOUR-RAILWAY-DOMAIN"")>=0 || API_SECRET.indexOf(""CHANGE_THIS"")>=0){Bot.sendMessage(""⚙️ Railway API URL ও Secret এখনো configure করা হয়নি।"");return;}
+HTTP.post({url:RAILWAY_API_URL,headers:{""Content-Type"":""application/json""},body:{secret:API_SECRET,telegram_user_id:user.telegramid,file_id:request.document.file_id,file_name:request.document.file_name,app_name:appName,version_name:version},success:""/build_result"",error:""/build_result""});"
+/build_result,,,Railway Build API-এর ফলাফল,,false,"try {
+ var result=JSON.parse(content||""{}"");
+ if(result.ok){Bot.sendMessage(""🚀 Build request গ্রহণ করা হয়েছে!\nJob ID: ""+(result.job_id||""Pending"")+""\nBuild শেষ হলে APK পাঠানো হবে।"");}
+ else {Bot.sendMessage(""❌ Build request ব্যর্থ: ""+(result.message||""Unknown error""));}
+} catch(e) { Bot.sendMessage(""❌ Railway API থেকে সঠিক response পাওয়া যায়নি।""); }"
+/cancel,,,চলমান প্রক্রিয়া বাতিল করুন,,false,"User.setProperty(""apk_flow"",""cancelled"",""string"");
+User.setProperty(""apk_app_name"","""",""string"");
+User.setProperty(""apk_version"","""",""string"");
+Bot.sendMessage(""❎ প্রক্রিয়া বাতিল হয়েছে। নতুন করে শুরু করতে /start চাপো।"");"
